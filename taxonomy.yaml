@@ -1,0 +1,97 @@
+subjects:
+  reasoning:
+    name: General Intelligence and Reasoning
+    q_range: [1, 25]
+    topics:
+      - Analogy
+      - Classification
+      - Series
+      - Coding Decoding
+      - Blood Relation
+      - Direction Sense
+      - Ranking and Order
+      - Syllogism
+      - Venn Diagram
+      - Statement Conclusion
+      - Statement Assumption
+      - Seating Arrangement
+      - Puzzle
+      - Mirror and Water Image
+      - Paper Folding and Cutting
+      - Figure Series
+      - Embedded Figure
+      - Counting Figures
+      - Mathematical Operations
+      - Calendar
+      - Clock
+      - Dice and Cube
+      - Miscellaneous Reasoning
+  ga:
+    name: General Awareness
+    q_range: [26, 50]
+    topics:
+      - History
+      - Geography
+      - Polity
+      - Economy
+      - Physics
+      - Chemistry
+      - Biology
+      - Static GK
+      - Current Affairs
+      - Awards and Honours
+      - Books and Authors
+      - Sports
+      - Government Schemes
+      - Art and Culture
+      - Computer Awareness
+      - Miscellaneous GA
+  quant:
+    name: Quantitative Aptitude
+    q_range: [51, 75]
+    topics:
+      - Number System
+      - HCF and LCM
+      - Simplification
+      - Percentage
+      - Profit and Loss
+      - Simple Interest
+      - Compound Interest
+      - Ratio and Proportion
+      - Average
+      - Mixture and Allegation
+      - Time and Work
+      - Pipes and Cisterns
+      - Time Speed Distance
+      - Mensuration 2D
+      - Mensuration 3D
+      - Geometry
+      - Trigonometry
+      - Algebra
+      - Data Interpretation
+      - Miscellaneous Quant
+  english:
+    name: English Comprehension
+    q_range: [76, 100]
+    topics:
+      - Synonyms
+      - Antonyms
+      - One Word Substitution
+      - Idioms and Phrases
+      - Spelling
+      - Spotting Error
+      - Fill in the Blanks
+      - Sentence Improvement
+      - Active Passive
+      - Direct Indirect
+      - Cloze Test
+      - Reading Comprehension
+      - Para Jumble
+      - Sentence Arrangement
+      - Miscellaneous English
+
+shift_times:
+  "1": "09:00–10:00"
+  "2": "11:45–12:45"
+  "3": "14:30–15:30"
+  "4": "16:15–17:15"

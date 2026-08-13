@@ -1,0 +1,51 @@
+{% extends "prep/base.html" %}
+{% block title %}Analytics · Leelima SSC CGL Prep{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Subject analytics</h1>
+  <p>Important = above subject average weightage across {{ overview.shifts }} shifts. Later = below average.</p>
+</section>
+{% for s in analytics %}
+<div class="panel">
+  <h2>{{ s.label }} <span class="badge">avg {{ s.mean_avg }} Q/paper</span></h2>
+  <div class="full-stack">
+    <div class="stack-block">
+      <h3><span class="badge imp">Important</span> above average</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Topic</th><th>Shifts</th><th>Avg</th><th></th></tr></thead>
+          <tbody>
+            {% for t in s.important %}
+            <tr>
+              <td><b>{{ t.topic }}</b></td>
+              <td>{{ t.shift_pct }}%</td>
+              <td>{{ t.avg_per_shift }}</td>
+              <td><a class="btn sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="stack-block">
+      <h3><span class="badge later">Later</span> below / equal average</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Topic</th><th>Shifts</th><th>Avg</th><th></th></tr></thead>
+          <tbody>
+            {% for t in s.later %}
+            <tr>
+              <td>{{ t.topic }}</td>
+              <td>{{ t.shift_pct }}%</td>
+              <td>{{ t.avg_per_shift }}</td>
+              <td><a class="btn ghost sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "prep/base.html" %}
+{% load static %}
+{% block title %}{{ topic }} · Chapter Prep{% endblock %}
+{% block content %}
+<div class="panel">
+  {% if error %}
+  <h2>Chapter prep</h2>
+  <p>{{ error }}</p>
+  <a class="btn" href="{% url 'chapters' %}">Go to Chapters</a>
+  {% else %}
+  <h2>{{ subject_label }} · {{ topic }}</h2>
+  <p class="muted small">
+    {{ count }} questions from all shifts · Click an option to see Right/Wrong instantly
+    {% if solutions_count == count and count %}
+      · Solutions included
+    {% elif solutions_count == 0 %}
+      · Solution is not available right now — use Search / Ask AI on each question
+    {% else %}
+      · Solutions for {{ solutions_count }}/{{ count }} · rest: Search / Ask AI
+    {% endif %}
+  </p>
+  {% if weightage %}
+  <p class="small">
+    Exam weightage signal:
+    <b>~{{ weightage.avg_per_paper }} Q/paper</b> ·
+    in <b>{{ weightage.shift_pct }}%</b> shifts ·
+    {% if weightage.is_important %}<span class="badge imp">Important</span>{% else %}<span class="badge later">Later</span>{% endif %}
+  </p>
+  {% endif %}
+  <div class="progress"><i id="prog"></i></div>
+  <p class="small muted">Progress: <span id="progText">0</span> / {{ count }} answered</p>
+  {% endif %}
+</div>
+
+<div id="quiz"></div>
+
+{% if not error and count %}
+{% csrf_token %}
+<div class="filters">
+  <button class="btn" id="finishBtn">Finish & see score</button>
+  <a class="btn ghost" href="{% url 'chapters' %}?subject={{ subject }}">Back to chapters</a>
+</div>
+<div id="result"></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if not error %}
+<script src="{% static 'js/solution_help.js' %}?v=1"></script>
+<script>
+const QUESTIONS = {{ questions_json|safe }};
+const SUBJECT = "{{ subject|escapejs }}";
+const SUBJECT_LABEL = "{{ subject_label|default:''|escapejs }}";
+const TOPIC = "{{ topic|escapejs }}";
+const AI_ENABLED = {{ ai_enabled|yesno:"true,false" }};
+const AI_URL = "{% url 'ai_solution' %}";
+const state = {}; // id -> chosen
+
+function csrf() {
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  return m ? m[1] : (document.querySelector('[name=csrfmiddlewaretoken]')||{}).value || '';
+}
+function esc(s){ return escHtml(s); }
+
+function updateProg() {
+  const n = Object.keys(state).length;
+  const pct = QUESTIONS.length ? (100 * n / QUESTIONS.length) : 0;
+  document.getElementById('prog').style.width = pct + '%';
+  document.getElementById('progText').textContent = n;
+}
+
+const quiz = document.getElementById('quiz');
+if (!QUESTIONS.length) {
+  quiz.innerHTML = '<div class="panel"><p>No questions in this topic yet.</p></div>';
+} else {
+  quiz.innerHTML = QUESTIONS.map((q, i) => `
+    <div class="qcard" id="card_${q.id}" data-id="${q.id}">
+      <div class="qmeta">${i+1}. ${esc(q.meta)}</div>
+      <div><b>${esc(q.stem)}</b></div>
+      ${!(q.options.A||q.options.B||q.options.C||q.options.D) ? '<p class="muted small">Image / figure question — options or diagram not extracted in text yet.</p>' : ''}
+      <div class="opts" id="opts_${q.id}">
+        ${['A','B','C','D'].filter(k => q.options[k]).map(k => `
+          <button type="button" class="opt-btn" data-qid="${q.id}" data-opt="${k}">
+            <b>(${k})</b> ${esc(q.options[k])}
+          </button>`).join('')}
+      </div>
+      <div class="feedback" id="fb_${q.id}"></div>
+      <div class="solution" id="sol_${q.id}" style="display:none"></div>
+    </div>
+  `).join('');
+}
+
+quiz?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.opt-btn');
+  if (!btn || btn.disabled) return;
+  const qid = btn.dataset.qid;
+  const opt = btn.dataset.opt;
+  const q = QUESTIONS.find(x => String(x.id) === String(qid));
+  if (!q) return;
+  state[qid] = opt;
+  const card = document.getElementById('card_' + qid);
+  const fb = document.getElementById('fb_' + qid);
+  const sol = document.getElementById('sol_' + qid);
+  const buttons = card.querySelectorAll('.opt-btn');
+  buttons.forEach(b => {
+    b.disabled = true;
+    if (q.answer && b.dataset.opt === q.answer) b.classList.add('correct');
+    if (b.dataset.opt === opt && q.answer && opt !== q.answer) b.classList.add('wrong');
+  });
+  if (!q.answer) {
+    fb.className = 'feedback';
+    fb.textContent = 'Answer key not available for this question.';
+  } else if (opt === q.answer) {
+    card.classList.add('ok');
+    fb.className = 'feedback ok';
+    fb.textContent = 'Right';
+  } else {
+    card.classList.add('bad');
+    fb.className = 'feedback bad';
+    fb.textContent = 'Wrong · Correct: (' + q.answer + ')';
+  }
+  sol.style.display = 'block';
+  sol.innerHTML = solutionBlockHtml(q);
+  updateProg();
+});
+
+quiz?.addEventListener('click', (e) => {
+  const aiBtn = e.target.closest('.sol-ai-btn');
+  if (!aiBtn) return;
+  requestAiSolution(aiBtn.dataset.qid, csrf(), AI_URL);
+});
+
+document.getElementById('finishBtn')?.addEventListener('click', async () => {
+  const answers = {};
+  QUESTIONS.forEach(q => { answers[q.id] = state[q.id] || ''; });
+  const res = await fetch('{% url "submit_practice" %}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+    body: JSON.stringify({answers, subject: SUBJECT, topic: TOPIC})
+  });
+  const data = await res.json();
+  const a = data.advice || {};
+  const box = document.getElementById('result');
+  const badge = a.is_important
+    ? '<span class="badge imp">Important</span>'
+    : (a.topic ? '<span class="badge later">Later</span>' : '');
+  const wt = (a.avg_per_paper || a.shift_pct)
+    ? ` · Weightage: ~<b>${a.avg_per_paper}</b> Q/paper · in <b>${a.shift_pct}%</b> shifts`
+    : '';
+  box.innerHTML = `
+    <div class="panel scorebox ${a.level || 'neutral'}">
+      <h2>Your score — ${esc(SUBJECT_LABEL)}${TOPIC? ' · '+esc(TOPIC): ''}</h2>
+      <p><b>${data.correct}</b> correct · <b>${data.wrong}</b> wrong · <b>${data.skipped}</b> skipped</p>
+      <p style="font-size:1.35rem"><b>${data.score}</b> marks <span class="muted small">(+2 / −0.5)</span></p>
+      <div class="rec-box">
+        <p class="rec-action"><b>Recommendation:</b> ${esc(a.action_label || 'See Chapters')} ${badge}</p>
+        <p>${esc(a.verdict || 'Open Chapters and practice Important topics first.')}</p>
+        ${a.why ? `<p class="small muted">${esc(a.why)}</p>` : ''}
+        <p class="small">Accuracy (answered): <b>${a.pct != null ? a.pct : '—'}%</b>${wt}</p>
+      </div>
+      <div class="filters">
+        <a class="btn" href="{% url 'topic_prep' %}?subject=${encodeURIComponent(SUBJECT)}&topic=${encodeURIComponent(TOPIC)}">Practice again</a>
+        <a class="btn ghost" href="{% url 'chapters' %}?subject=${encodeURIComponent(SUBJECT)}">More chapters</a>
+      </div>
+    </div>`;
+  box.scrollIntoView({behavior:'smooth'});
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Leelima">
+  <title>{% block title %}Leelima SSC CGL Prep{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=6">
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav">
+      <a class="brand" href="{% url 'home' %}">
+        <div class="logo">SSC<br>CGL</div>
+        <div class="brand-text">
+          SSC CGL <span>Prep</span>
+          <span class="brand-sub">Built by Leelima</span>
+        </div>
+      </a>
+      <div class="navlinks">
+        <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+        <a href="{% url 'analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">Analytics</a>
+        <a href="{% url 'chapters' %}" class="{% if request.resolver_match.url_name == 'chapters' %}active{% endif %}">Chapters</a>
+        <a href="{% url 'practice' %}" class="{% if request.resolver_match.url_name == 'practice' %}active{% endif %}">Practice</a>
+        <a href="{% url 'shifts' %}" class="{% if request.resolver_match.url_name == 'shifts' %}active{% endif %}">Shifts</a>
+      </div>
+    </div>
+    {% block content %}{% endblock %}
+    <footer class="footer">
+      <div>© {% now "Y" %} <b>Leelima</b> — personal SSC CGL prep app. Not an official SSC website.</div>
+      <div>Website by <b>Leelima</b></div>
+    </footer>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

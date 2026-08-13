@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# Django / local DB
+web/db.sqlite3
+web/staticfiles/
+*.sqlite3
+
+# Huge paper PDFs / OCR caches (keep extracted JSONL)
+data/raw/
+data/db/
+data/ocr_text/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Local secrets
+secrets/
+credentials.json

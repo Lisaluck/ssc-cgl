@@ -1,0 +1,39 @@
+{% extends "prep/base.html" %}
+{% block title %}Intersection · Leelima SSC CGL Prep{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Deep intersection</h1>
+  <p>Same Important vs Later analytics with shift coverage detail. Prefer <a class="btn light sm" href="{% url 'analytics' %}">Analytics</a> for the clean view.</p>
+</section>
+{% for s in analytics %}
+<div class="panel">
+  <h2>{{ s.label }}</h2>
+  <p class="muted small">Subject average: {{ s.mean_avg }} Q/paper</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tag</th><th>Topic</th><th>Shifts</th><th>Avg/paper</th><th></th></tr></thead>
+      <tbody>
+        {% for t in s.important %}
+        <tr>
+          <td><span class="badge imp">Important</span></td>
+          <td><b>{{ t.topic }}</b></td>
+          <td>{{ t.shift_pct }}%</td>
+          <td>{{ t.avg_per_shift }}</td>
+          <td><a class="btn sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+        </tr>
+        {% endfor %}
+        {% for t in s.later %}
+        <tr>
+          <td><span class="badge later">Later</span></td>
+          <td>{{ t.topic }}</td>
+          <td>{{ t.shift_pct }}%</td>
+          <td>{{ t.avg_per_shift }}</td>
+          <td><a class="btn ghost sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

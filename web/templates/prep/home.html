@@ -1,0 +1,140 @@
+{% extends "prep/base.html" %}
+{% block title %}Home · Leelima SSC CGL Prep{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>SSC CGL Prep Lab</h1>
+  <p>
+    Built by <b>Leelima</b> · {{ overview.shifts }} shifts · {{ overview.questions }} questions ·
+    {{ overview.years|join:", " }}
+  </p>
+  <p class="motto">Consistency beats panic — practice what the paper actually repeats.</p>
+  <div class="stats">
+    <div class="stat"><b>{{ overview.questions }}</b><span>Questions</span></div>
+    <div class="stat"><b>{{ overview.shifts }}</b><span>Shifts analysed</span></div>
+    <div class="stat"><b>4</b><span>Subjects</span></div>
+    <div class="stat"><b>100</b><span>Q per paper</span></div>
+  </div>
+</section>
+
+<div class="panel">
+  <h2>Start here</h2>
+  <div class="cards">
+    <a class="card" href="#analytics">
+      <b>Important analytics</b>
+      <span>Topics above average = Important. Below average = do later.</span>
+    </a>
+    <a class="card" href="{% url 'chapters' %}">
+      <b>Chapterwise prep</b>
+      <span>All questions topic-wise with instant right/wrong + solutions.</span>
+    </a>
+    <a class="card" href="{% url 'practice' %}?n=15">
+      <b>Quick practice</b>
+      <span>Mixed quiz with live feedback and final score advice.</span>
+    </a>
+    <a class="card" href="{% url 'shifts' %}">
+      <b>All shifts</b>
+      <span>See which topics came in which date/shift paper.</span>
+    </a>
+    <a class="card" href="{% url 'analytics' %}">
+      <b>Full analytics</b>
+      <span>Subject-wise Important vs Later lists in one place.</span>
+    </a>
+    <a class="card" href="{% url 'chapters' %}?subject=quant">
+      <b>Quant chapters</b>
+      <span>Jump straight into Quantitative Aptitude topics.</span>
+    </a>
+  </div>
+</div>
+
+<div class="sticky-tabs">
+  {% for s in analytics %}
+  <a href="#{{ s.key }}">{{ s.label }}</a>
+  {% endfor %}
+</div>
+
+<div class="panel" id="analytics">
+  <h2>Important analytics (4 subjects)</h2>
+  <p class="muted small">
+    If a topic’s average questions/paper is <b>more than the subject average</b>, it is marked
+    <span class="badge imp">Important</span>.
+    If less/equal, it is <span class="badge later">Later</span> (lower weightage — revise when you have time).
+  </p>
+
+  {% for s in analytics %}
+  <div class="subj-block" id="{{ s.key }}" style="margin-top:12px">
+    <h3>
+      {{ s.label }}
+      <span class="badge">25 Q / paper</span>
+      <span class="muted small">Subject avg = {{ s.mean_avg }} Q/paper</span>
+    </h3>
+    <div class="full-stack">
+      <div class="stack-block">
+        <h3><span class="badge imp">Important</span> above average</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Topic</th><th>Shifts</th><th>Avg/paper</th><th></th></tr></thead>
+            <tbody>
+              {% for t in s.important %}
+              <tr>
+                <td><b>{{ t.topic }}</b></td>
+                <td>{{ t.shift_pct }}%</td>
+                <td>{{ t.avg_per_shift }}</td>
+                <td><a class="btn sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="muted">No above-average topics.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="stack-block">
+        <h3><span class="badge later">Later</span> below / equal average</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Topic</th><th>Shifts</th><th>Avg/paper</th><th></th></tr></thead>
+            <tbody>
+              {% for t in s.later %}
+              <tr>
+                <td>{{ t.topic }}</td>
+                <td>{{ t.shift_pct }}%</td>
+                <td>{{ t.avg_per_shift }}</td>
+                <td><a class="btn ghost sm" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">Prep</a></td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="muted">None</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="filters">
+      <a class="btn secondary sm" href="{% url 'chapters' %}?subject={{ s.key }}">All {{ s.label }} chapters</a>
+      <a class="btn ghost sm" href="{% url 'practice' %}?subject={{ s.key }}&n=15">Practice {{ s.label }}</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if recent_attempts %}
+<div class="panel">
+  <h2>Recent scores</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>Topic</th><th>Correct</th><th>Score</th></tr></thead>
+      <tbody>
+        {% for a in recent_attempts %}
+        <tr>
+          <td>{{ a.created_at|date:"d M H:i" }}</td>
+          <td>{% for k,v in subject_labels.items %}{% if k == a.subject %}{{ v }}{% endif %}{% endfor %}{% if not a.subject %}All{% endif %}{% if a.topic %} / {{ a.topic }}{% endif %}</td>
+          <td>{{ a.correct }}/{{ a.total }}</td>
+          <td><b>{{ a.score }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

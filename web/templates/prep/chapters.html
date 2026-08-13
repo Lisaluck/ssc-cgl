@@ -1,0 +1,29 @@
+{% extends "prep/base.html" %}
+{% block title %}Chapters · Leelima SSC CGL Prep{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Chapterwise preparation</h2>
+  <p class="muted small">
+    Independent of analytics — open any topic to see <b>all questions</b>, check answers instantly, and read solutions.
+  </p>
+  <div class="filters">
+    <a class="btn {% if not subject %}secondary{% else %}ghost{% endif %} sm" href="{% url 'chapters' %}">All</a>
+    {% for k,v in subject_labels.items %}
+    <a class="btn {% if subject == k %}secondary{% else %}ghost{% endif %} sm" href="?subject={{ k }}">{{ v }}</a>
+    {% endfor %}
+  </div>
+  <div class="topic-list">
+    {% for t in topics %}
+    <a href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+      <span>
+        <span class="badge">{% for k,v in subject_labels.items %}{% if k == t.subject %}{{ v }}{% endif %}{% endfor %}</span>
+        {{ t.topic }}
+      </span>
+      <span class="muted">{{ t.c }} questions → Open</span>
+    </a>
+    {% empty %}
+    <p>No topics found.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
