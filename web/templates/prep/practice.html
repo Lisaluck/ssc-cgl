@@ -1,6 +1,6 @@
 {% extends "prep/base.html" %}
 {% load static %}
-{% block title %}Practice · Leelima SSC CGL Prep{% endblock %}
+{% block title %}{{ page_title|default:"Practice · SSC CGL PYQ" }}{% endblock %}
 {% block content %}
 <div class="panel">
   <h2>Practice quiz</h2>
@@ -37,6 +37,7 @@
   <button class="btn" id="finishBtn" {% if not count %}disabled{% endif %}>Finish & see score</button>
 </div>
 <div id="result"></div>
+{% include "prep/_paywall.html" %}
 {% endblock %}
 
 {% block scripts %}
@@ -47,6 +48,7 @@ const SUBJECT = "{{ subject|escapejs }}";
 const SUBJECT_LABEL = "{{ subject_label|default:''|escapejs }}";
 const TOPIC = "{{ topic|escapejs }}";
 const AI_ENABLED = {{ ai_enabled|yesno:"true,false" }};
+const HAS_ACCESS = {{ has_access|yesno:"true,false" }};
 const AI_URL = "{% url 'ai_solution' %}";
 const state = {};
 
@@ -100,7 +102,7 @@ quiz.addEventListener('click', (e) => {
     if (b.dataset.opt === opt && q.answer && opt !== q.answer) b.classList.add('wrong');
   });
   if (!q.answer) {
-    fb.textContent = 'Answer key not available.';
+    fb.textContent = HAS_ACCESS ? 'Answer key not available.' : 'Unlock ke baad right/wrong dikhega.';
   } else if (opt === q.answer) {
     card.classList.add('ok'); fb.className='feedback ok'; fb.textContent='Right';
   } else {
@@ -118,6 +120,7 @@ quiz.addEventListener('click', (e) => {
 });
 
 document.getElementById('finishBtn')?.addEventListener('click', async () => {
+  if (!HAS_ACCESS) { window.location.href = "{% url 'pricing' %}"; return; }
   const answers = {};
   QUESTIONS.forEach(q => answers[q.id] = state[q.id] || '');
   const res = await fetch('{% url "submit_practice" %}', {

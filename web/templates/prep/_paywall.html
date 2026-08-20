@@ -1,0 +1,30 @@
+{% if not has_access %}
+<div id="paywallOverlay" class="paywall-overlay" hidden>
+  <div class="paywall-card">
+    <h2>5 second preview over</h2>
+    <p>Answers, solutions aur full PYQ unlock ke baad. UPI se scan karo — koi Razorpay/KYC nahi.</p>
+    <div class="paywall-prices">
+      <b>₹69</b> / 1 month &nbsp;·&nbsp; <b>₹149</b> / 6 months
+    </div>
+    <div class="filters">
+      {% if user.is_authenticated %}
+      <a class="btn" href="{% url 'pricing' %}">UPI QR se pay karo</a>
+      {% else %}
+      <a class="btn" href="{% url 'signup' %}">Sign up</a>
+      <a class="btn ghost" href="{% url 'login' %}?next={% url 'pricing' %}">Login</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const el = document.getElementById('paywallOverlay');
+  if (!el) return;
+  setTimeout(function () {
+    el.hidden = false;
+    el.classList.add('show');
+    document.body.classList.add('paywall-lock');
+  }, 5000);
+})();
+</script>
+{% endif %}

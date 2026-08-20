@@ -1,0 +1,90 @@
+{% extends "prep/base.html" %}
+{% load static %}
+{% block title %}{{ page_title|default:"Paper result" }}{% endblock %}
+{% block content %}
+{% csrf_token %}
+<div class="panel">
+  <p>
+    <a class="btn ghost sm" href="{% url 'home' %}#paper-analytics">← Home</a>
+    <a class="btn ghost sm" href="{% url 'paper_solve' %}">Papers</a>
+  </p>
+  <h2>Paper result — {{ subject_label }}</h2>
+  <p class="small muted">{{ attempt.exam_date }} · Shift {{ attempt.shift }} · {{ attempt.created_at|date:"d M H:i" }}</p>
+  <p class="small muted">Saved on this website as attempt #{{ attempt.id }}. Open it anytime from Home → Recent papers → View result.</p>
+  <p><b>{{ attempt.correct }}</b> correct · <b>{{ attempt.wrong }}</b> wrong · <b>{{ attempt.skipped }}</b> skipped</p>
+  <p style="font-size:1.35rem"><b>{{ attempt.score }}</b> marks</p>
+  {% if not has_saved %}
+  <p class="muted small">This attempt was saved before option choices were stored. Correct answers are below. Solve a new paper to also save <b>Your answer</b>.</p>
+  {% endif %}
+
+  {% if wrong %}
+  <div class="jump-block">
+    <h3>Wrong questions — jump to review</h3>
+    <div class="jump-row">
+      {% for row in wrong %}
+      <a class="btn sm" href="#q-{{ row.q.id }}">Q{{ row.n }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if skipped_q %}
+  <div class="jump-block">
+    <h3>Skipped questions</h3>
+    <div class="jump-row">
+      {% for row in skipped_q %}
+      <a class="btn sm ghost" href="#q-{{ row.q.id }}">Q{{ row.n }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% for row in rows %}
+<div class="qcard {% if row.status == 'ok' %}ok{% elif row.status == 'bad' %}bad{% endif %}" id="q-{{ row.q.id }}">
+  <div class="qmeta">Q{{ row.n }} · {{ row.tag }}{% if row.q.topic %} · {{ row.q.topic }}{% endif %}</div>
+  <div><b>{{ row.q.stem }}</b></div>
+  <div class="opts">
+    {% if row.q.opt_a %}<div class="opt-btn {% if row.right == 'A' %}correct{% endif %} {% if row.chosen == 'A' and row.chosen != row.right %}wrong{% endif %}"><b>(A)</b> {{ row.q.opt_a }}</div>{% endif %}
+    {% if row.q.opt_b %}<div class="opt-btn {% if row.right == 'B' %}correct{% endif %} {% if row.chosen == 'B' and row.chosen != row.right %}wrong{% endif %}"><b>(B)</b> {{ row.q.opt_b }}</div>{% endif %}
+    {% if row.q.opt_c %}<div class="opt-btn {% if row.right == 'C' %}correct{% endif %} {% if row.chosen == 'C' and row.chosen != row.right %}wrong{% endif %}"><b>(C)</b> {{ row.q.opt_c }}</div>{% endif %}
+    {% if row.q.opt_d %}<div class="opt-btn {% if row.right == 'D' %}correct{% endif %} {% if row.chosen == 'D' and row.chosen != row.right %}wrong{% endif %}"><b>(D)</b> {{ row.q.opt_d }}</div>{% endif %}
+  </div>
+  <div class="ans-review">
+    <p><b>Your answer:</b> {{ row.chosen_label }}</p>
+    <p><b>Correct answer:</b> {{ row.right_label }}</p>
+  </div>
+  <div class="solution">
+    {% if row.has_solution %}
+    <div class="sol-have"><b>Solution:</b> {{ row.q.real_solution|linebreaksbr }}</div>
+    {% else %}
+    <div class="sol-missing">
+      <p><b>No saved solution.</b> Get a short trick and a simple detailed solution.</p>
+      <div class="sol-actions">
+        <button type="button" class="btn sm sol-ai-btn" data-qid="{{ row.q.id }}">Explain with AI</button>
+      </div>
+      <div class="sol-ai-out" id="ai_out_{{ row.q.id }}"></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% empty %}
+<div class="panel"><p>Questions for this paper were not found.</p></div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/solution_help.js' %}?v=2"></script>
+<script>
+function csrf() {
+  const el = document.querySelector('[name=csrfmiddlewaretoken]');
+  if (el) return el.value;
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  return m ? m[1] : '';
+}
+document.addEventListener('click', (e) => {
+  const aiBtn = e.target.closest('.sol-ai-btn');
+  if (!aiBtn) return;
+  requestAiSolution(aiBtn.dataset.qid, csrf(), "{% url 'ai_solution' %}");
+});
+</script>
+{% endblock %}

@@ -1,9 +1,23 @@
 {% extends "prep/base.html" %}
-{% block title %}{{ exam_date }} Shift {{ shift }} · Leelima{% endblock %}
+{% block title %}{{ page_title|default:"Shift paper" }}{% endblock %}
 {% block content %}
 <div class="panel">
   <h2>{{ exam_date }} · Shift {{ shift }}</h2>
-  <p class="muted small">Topics asked in this paper · {{ questions|length }} questions</p>
+  <p class="muted small">Solve this paper’s real PYQ — 15 minute timer, topic result at the end.</p>
+  <div class="cards">
+    {% for s in sections %}
+    <a class="card" href="{% url 'paper_solve' %}?exam_date={{ exam_date }}&shift={{ shift }}&subject={{ s.key }}">
+      <b>{{ s.label }}</b>
+      <span>{{ s.count }} questions · 15 min timer · answers shown after submit</span>
+    </a>
+    {% empty %}
+    <p class="muted">No section data for this shift.</p>
+    {% endfor %}
+  </div>
+</div>
+<div class="panel">
+  <h2>Topics asked in this paper</h2>
+  <p class="muted small">{{ questions|length }} questions</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Subject</th><th>Topic</th><th>Count</th><th></th></tr></thead>
@@ -27,7 +41,7 @@
     <div class="qmeta">
       Q.{{ q.q_no }} ·
       {% for k,v in subject_labels.items %}{% if k == q.subject %}{{ v }}{% endif %}{% endfor %}
-      · {{ q.topic }} · Ans: {{ q.answer|default:"—" }}
+      · {{ q.topic }}{% if has_access %} · Ans: {{ q.answer|default:"—" }}{% endif %}
     </div>
     <div><b>{{ q.stem }}</b></div>
     <div class="small">
@@ -36,8 +50,9 @@
       {% if q.opt_c %}<div>(C) {{ q.opt_c }}</div>{% endif %}
       {% if q.opt_d %}<div>(D) {{ q.opt_d }}</div>{% endif %}
     </div>
-    {% if q.solution %}
-    <div class="solution"><b>Solution:</b> {{ q.solution }}</div>
+    {% if has_access %}
+    {% if q.real_solution %}
+    <div class="solution"><b>Solution:</b> {{ q.real_solution|linebreaksbr }}</div>
     {% else %}
     <div class="solution sol-missing">
       <p><b>Solution is not available right now.</b></p>
@@ -51,7 +66,11 @@
       </div>
     </div>
     {% endif %}
+    {% else %}
+    <p class="muted small">Solution unlock ke baad.</p>
+    {% endif %}
   </div>
   {% endfor %}
 </div>
+{% include "prep/_paywall.html" %}
 {% endblock %}

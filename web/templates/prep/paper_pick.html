@@ -1,0 +1,35 @@
+{% extends "prep/base.html" %}
+{% block title %}{{ page_title|default:"Solve a paper" }}{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Solve a shift paper — 15 min</h2>
+  <p>
+    <a class="btn ghost sm" href="{% url 'home' %}">← Home</a>
+    <a class="btn ghost sm" href="{% url 'shifts' %}">All shifts</a>
+  </p>
+  <p class="muted small">
+    Solve the real PYQ from one shift — not chapterwise. Pick a subject, 15 minute timer.
+    After you finish, see wrong / skipped / strong topics. Home analytics update after every paper.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Shift</th><th>Time</th><th>Q</th><th>Start 15 min</th></tr></thead>
+      <tbody>
+        {% for s in shifts %}
+        <tr>
+          <td>{{ s.exam_date }} <span class="badge">{{ s.year }}</span></td>
+          <td>Shift {{ s.shift }}</td>
+          <td>{{ s.shift_time }}</td>
+          <td>{{ s.c }}</td>
+          <td>
+            {% for k,v in subject_labels.items %}
+            <a class="btn sm" href="{% url 'paper_solve' %}?exam_date={{ s.exam_date }}&shift={{ s.shift }}&subject={{ k }}">{{ v }}</a>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

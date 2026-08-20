@@ -1,5 +1,5 @@
 {% extends "prep/base.html" %}
-{% block title %}Shifts · Leelima SSC CGL Prep{% endblock %}
+{% block title %}{{ page_title|default:"Shifts" }}{% endblock %}
 {% block content %}
 <div class="panel">
   <h2>All shift papers</h2>
@@ -14,7 +14,10 @@
           <td>Shift {{ s.shift }}</td>
           <td>{{ s.shift_time }}</td>
           <td>{{ s.c }}</td>
-          <td><a class="btn ghost sm" href="{% url 'shift_detail' s.exam_date s.shift %}">Open</a></td>
+          <td>
+            <a class="btn sm" href="{% url 'paper_solve' %}?exam_date={{ s.exam_date }}&shift={{ s.shift }}&subject=quant">Solve 15 min</a>
+            <a class="btn ghost sm" href="{% url 'shift_detail' s.exam_date s.shift %}">Open</a>
+          </td>
         </tr>
         {% endfor %}
       </tbody>

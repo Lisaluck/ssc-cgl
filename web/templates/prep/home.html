@@ -1,15 +1,37 @@
 {% extends "prep/base.html" %}
-{% block title %}Home · Leelima SSC CGL Prep{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block extrahead %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Course",
+  "name": "SSC CGL previous year papers — chapterwise PYQ",
+  "description": "SSC CGL Quant, Reasoning, English, GS previous year questions with topic weightage.",
+  "provider": {"@type": "Person", "name": "Leelima"}
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "How many subjects are there in SSC CGL?", "acceptedAnswer": {"@type": "Answer", "text": "Tier-1 has 4 subjects: Quantitative Aptitude, Reasoning, English, General Awareness — 25 questions each."}},
+    {"@type": "Question", "name": "What is the negative marking?", "acceptedAnswer": {"@type": "Answer", "text": "Typical SSC CGL Tier-1 scheme: +2 for correct, −0.50 for wrong."}},
+    {"@type": "Question", "name": "How do I know which topics are important?", "acceptedAnswer": {"@type": "Answer", "text": "Each topic’s average questions per paper is compared with the subject average. Above average = Important."}}
+  ]
+}
+</script>
+{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>SSC CGL Prep Lab</h1>
+  <h1>SSC CGL previous year question papers</h1>
   <p>
-    Built by <b>Leelima</b> · {{ overview.shifts }} shifts · {{ overview.questions }} questions ·
+    Built by <b>Leelima</b> · SSC CGL PYQ chapterwise · {{ overview.shifts }} shifts · {{ overview.questions }} questions ·
     {{ overview.years|join:", " }}
   </p>
-  <p class="motto">Consistency beats panic — practice what the paper actually repeats.</p>
+  <p class="motto">Consistency beats panic — practice what repeats in the papers.</p>
   <div class="stats">
-    <div class="stat"><b>{{ overview.questions }}</b><span>Questions</span></div>
+    <div class="stat"><b>{{ overview.questions }}</b><span>PYQ questions</span></div>
     <div class="stat"><b>{{ overview.shifts }}</b><span>Shifts analysed</span></div>
     <div class="stat"><b>4</b><span>Subjects</span></div>
     <div class="stat"><b>100</b><span>Q per paper</span></div>
@@ -18,35 +40,144 @@
 
 <div class="panel">
   <h2>Start here</h2>
-  <div class="cards">
+  <div class="cards cards-8">
+    <a class="card card-feature" href="{% url 'paper_solve' %}">
+      <b>Papers — 15 min exam</b>
+      <span>Solve a real shift section (25 questions). Timer, score, then open solutions any time from Recent papers.</span>
+    </a>
+    <a class="card card-feature" href="{% url 'paper_review' %}">
+      <b>Full paper review</b>
+      <span>Average scores by subject, what to improve, and what to study first vs later.</span>
+    </a>
+    <a class="card card-feature" href="{% url 'current_affairs' %}">
+      <b>Current Affairs — 6 months</b>
+      <span>SSC-style one-liners + PDF download. Read 20 minutes a day. Not a coaching PDF copy.</span>
+    </a>
     <a class="card" href="#analytics">
       <b>Important analytics</b>
       <span>Topics above average = Important. Below average = do later.</span>
     </a>
     <a class="card" href="{% url 'chapters' %}">
-      <b>Chapterwise prep</b>
-      <span>All questions topic-wise with instant right/wrong + solutions.</span>
+      <b>Chapterwise PYQ</b>
+      <span>All SSC CGL previous year questions topic-wise with instant right/wrong + solutions.</span>
     </a>
     <a class="card" href="{% url 'practice' %}?n=15">
-      <b>Quick practice</b>
-      <span>Mixed quiz with live feedback and final score advice.</span>
+      <b>Quick practice quiz</b>
+      <span>Mixed PYQ quiz with live right/wrong feedback.</span>
     </a>
     <a class="card" href="{% url 'shifts' %}">
-      <b>All shifts</b>
-      <span>See which topics came in which date/shift paper.</span>
+      <b>All shift papers</b>
+      <span>See which topics came in which SSC CGL date/shift paper.</span>
     </a>
-    <a class="card" href="{% url 'analytics' %}">
-      <b>Full analytics</b>
-      <span>Subject-wise Important vs Later lists in one place.</span>
+    <a class="card" href="/ssc-cgl-quant-pyq/">
+      <b>Quant PYQ</b>
+      <span>SSC CGL Quantitative Aptitude chapterwise previous year questions.</span>
     </a>
-    <a class="card" href="{% url 'chapters' %}?subject=quant">
-      <b>Quant chapters</b>
-      <span>Jump straight into Quantitative Aptitude topics.</span>
+    <a class="card" href="/ssc-cgl-reasoning-pyq/">
+      <b>Reasoning PYQ</b>
+      <span>Logical Reasoning previous year papers, topic list free.</span>
     </a>
   </div>
 </div>
 
+<div class="panel dash" id="paper-analytics">
+  <div class="dash-head">
+    <div>
+      <h2>Your paper analytics</h2>
+      <p class="muted small">One tab per subject. Quant stays here; Reasoning / English / GA fill in as you solve those papers.</p>
+    </div>
+    <div class="dash-head-actions">
+      <a class="btn sm" href="{% url 'paper_review' %}">Full review</a>
+      <a class="btn sm ghost" href="{% url 'paper_solve' %}">Solve a paper</a>
+    </div>
+  </div>
+
+  <div class="dash-tabs" role="tablist">
+    {% for s in paper_progress.subjects %}
+    <button type="button" class="dash-tab{% if s.active %} active{% endif %}" data-tab="{{ s.key }}" role="tab">
+      <span>{{ s.label }}</span>
+      <em>{{ s.papers }}</em>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% for s in paper_progress.subjects %}
+  <div class="dash-panel" id="dash-{{ s.key }}" role="tabpanel" {% if not s.active %}hidden{% endif %}>
+    {% if s.papers %}
+    <div class="dash-kpis">
+      <div class="dash-kpi"><b>{{ s.papers }}</b><span>Papers</span></div>
+      <div class="dash-kpi"><b>{{ s.avg_score }}</b><span>Avg marks</span></div>
+      <div class="dash-kpi"><b>{{ s.accuracy }}%</b><span>Accuracy</span></div>
+    </div>
+    <div class="dash-cols">
+      <section class="dash-col">
+        <h3>Needs work</h3>
+        <p class="tiny">Wrong in this subject</p>
+        {% for t in s.improve %}
+        <a class="dash-row" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+          <span><b>{{ t.topic }}</b><i>{{ t.wrong }} wrong / {{ t.asked }}</i></span>
+          <em>Study</em>
+        </a>
+        {% empty %}
+        <p class="muted small">No weak topics yet.</p>
+        {% endfor %}
+      </section>
+      <section class="dash-col">
+        <h3>Skipped</h3>
+        <p class="tiny">Left unanswered</p>
+        {% for t in s.skipped %}
+        <a class="dash-row" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+          <span><b>{{ t.topic }}</b><i>{{ t.skipped }} skipped / {{ t.asked }}</i></span>
+          <em>Study</em>
+        </a>
+        {% empty %}
+        <p class="muted small">Nothing skipped.</p>
+        {% endfor %}
+      </section>
+      <section class="dash-col">
+        <h3>Strong</h3>
+        <p class="tiny">Mostly correct</p>
+        {% for t in s.strong %}
+        <a class="dash-row good" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+          <span><b>{{ t.topic }}</b><i>{{ t.accuracy }}% · {{ t.correct }}/{{ t.asked }}</i></span>
+          <em>Revise</em>
+        </a>
+        {% empty %}
+        <p class="muted small">Shows after 2+ correct on a topic.</p>
+        {% endfor %}
+      </section>
+    </div>
+    {% if s.recent %}
+    <h3 class="dash-sub">Recent {{ s.label }} papers</h3>
+    <div class="table-wrap">
+      <table class="dash-table">
+        <thead><tr><th>When</th><th>Shift</th><th>Score</th><th></th></tr></thead>
+        <tbody>
+          {% for a in s.recent %}
+          <tr>
+            <td>{{ a.created_at|date:"d M H:i" }}</td>
+            <td>{{ a.exam_date }} · Shift {{ a.shift }} · {{ a.correct }}/{{ a.total }}</td>
+            <td><b>{{ a.score }}</b></td>
+            <td><a class="btn sm" href="{% url 'paper_result' a.id %}">View result</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="dash-empty">
+      <b>No {{ s.label }} papers yet</b>
+      <p>Solve one {{ s.label }} section (25 Q, 15 min). This tab will show wrong topics, skipped topics, and scores.</p>
+      <a class="btn" href="{% url 'paper_solve' %}?subject={{ s.key }}">Start {{ s.label }}</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
 <div class="sticky-tabs">
+  <a href="#paper-analytics">Papers</a>
   {% for s in analytics %}
   <a href="#{{ s.key }}">{{ s.label }}</a>
   {% endfor %}
@@ -137,4 +268,27 @@
   </div>
 </div>
 {% endif %}
+
+<div class="panel" id="faq">
+  <h2>SSC CGL PYQ — FAQ</h2>
+  <h3>How many subjects are there in SSC CGL?</h3>
+  <p class="small">Tier-1 has 4 subjects: Quantitative Aptitude, Reasoning, English, General Awareness — 25 questions each (100 Q).</p>
+  <h3>What is the negative marking?</h3>
+  <p class="small">Typical scheme: +2 for correct, −0.50 for wrong. Practice scores here use the same scheme.</p>
+  <h3>How do I know which topics are important?</h3>
+  <p class="small">If a topic gives more questions per paper than the subject average, it is marked <span class="badge imp">Important</span>.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.dash-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.tab;
+    document.querySelectorAll('.dash-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.dash-panel').forEach((p) => {
+      p.hidden = p.id !== 'dash-' + key;
+    });
+  });
+});
+</script>
 {% endblock %}

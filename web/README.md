@@ -1,19 +1,22 @@
 # SSC CGL Prep Lab (Django)
 
-Chapterwise practice + **shift intersection analysis** (topics that appear in mostly every paper).
+Chapterwise **SSC CGL previous year questions**, analytics, and practice quiz. Currently **free**.
 
 ## Run locally
 
 ```bash
-cd C:\Users\leeli\ssc-cgl-pyq\web
+cd web
+pip install -r requirements.txt
 python manage.py migrate
 python manage.py load_questions
 python manage.py runserver
 ```
 
-- Home (intersection on top): http://127.0.0.1:8000/
-- Full intersection: http://127.0.0.1:8000/intersection/
+- Home: http://127.0.0.1:8000/
+- Sitemap: http://127.0.0.1:8000/sitemap.xml
 
-## Deploy on Vercel
+## Deploy (free, no monthly expiry)
 
-See [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). Root directory = `web`.
+See [DEPLOY_RENDER.md](DEPLOY_RENDER.md): **Render free web** + **Neon free Postgres**. Do not use Render Postgres (30-day expiry) or PythonAnywhere (monthly extend).
+
+After deploy, submit sitemap in Google Search Console.

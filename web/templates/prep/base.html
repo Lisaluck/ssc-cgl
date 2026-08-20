@@ -5,8 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="author" content="Leelima">
-  <title>{% block title %}Leelima SSC CGL Prep{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=6">
+  <title>{% block title %}{{ page_title|default:"SSC CGL previous year papers | chapterwise PYQ" }}{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}{{ meta_description|default:"SSC CGL previous year question papers chapterwise — Quant, Reasoning, English, GS. PYQ practice and important topics." }}{% endblock %}">
+  <link rel="canonical" href="{% block canonical %}{{ site_url }}{{ request.path }}{% endblock %}">
+  {% if meta_robots %}<meta name="robots" content="{{ meta_robots }}">{% endif %}
+  <meta property="og:title" content="{% block og_title %}{{ page_title|default:"SSC CGL PYQ Prep" }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ meta_description|default:"SSC CGL chapterwise previous year questions." }}{% endblock %}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ site_url }}{{ request.path }}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=21">
+  {% block extrahead %}{% endblock %}
 </head>
 <body>
   <div class="wrap">
@@ -15,7 +23,7 @@
         <div class="logo">SSC<br>CGL</div>
         <div class="brand-text">
           SSC CGL <span>Prep</span>
-          <span class="brand-sub">Built by Leelima</span>
+          <span class="brand-sub">PYQ · Built by Leelima</span>
         </div>
       </a>
       <div class="navlinks">
@@ -23,12 +31,31 @@
         <a href="{% url 'analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">Analytics</a>
         <a href="{% url 'chapters' %}" class="{% if request.resolver_match.url_name == 'chapters' %}active{% endif %}">Chapters</a>
         <a href="{% url 'practice' %}" class="{% if request.resolver_match.url_name == 'practice' %}active{% endif %}">Practice</a>
+        <a href="{% url 'paper_review' %}" class="{% if request.resolver_match.url_name == 'paper_review' %}active{% endif %}">Review</a>
+        <a href="{% url 'paper_solve' %}" class="{% if request.resolver_match.url_name == 'paper_solve' %}active{% endif %}">Papers</a>
+        <a href="{% url 'current_affairs' %}" class="{% if request.resolver_match.url_name == 'current_affairs' or request.resolver_match.url_name == 'current_affairs_month' %}active{% endif %}">Current Affairs</a>
         <a href="{% url 'shifts' %}" class="{% if request.resolver_match.url_name == 'shifts' %}active{% endif %}">Shifts</a>
       </div>
     </div>
+    {% if messages %}
+    <div class="flash-list">
+      {% for message in messages %}
+      <div class="flash {{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
     <footer class="footer">
-      <div>© {% now "Y" %} <b>Leelima</b> — personal SSC CGL prep app. Not an official SSC website.</div>
+      <div>
+        © {% now "Y" %} <b>Leelima</b> — SSC CGL previous year papers. Not an official SSC website.
+        <div class="footer-links">
+          <a href="/ssc-cgl-quant-pyq/">Quant PYQ</a>
+          <a href="/ssc-cgl-reasoning-pyq/">Reasoning PYQ</a>
+          <a href="/ssc-cgl-english-pyq/">English PYQ</a>
+          <a href="{% url 'current_affairs' %}">Current Affairs</a>
+          <a href="/ssc-cgl-gs-pyq/">GS PYQ</a>
+        </div>
+      </div>
       <div>Website by <b>Leelima</b></div>
     </footer>
   </div>

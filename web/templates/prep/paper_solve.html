@@ -1,0 +1,332 @@
+{% extends "prep/base.html" %}
+{% load static %}
+{% block title %}{{ page_title|default:"Timed paper" }}{% endblock %}
+{% block content %}
+{% csrf_token %}
+<div class="exam-bar" id="examBar">
+  <div>
+    <a class="btn ghost sm" href="{% url 'paper_solve' %}">← Back</a>
+    <a class="btn ghost sm" href="{% url 'home' %}">Home</a>
+    <b>{{ subject_label }}</b>
+    <span class="muted small"> · {{ exam_date }} · Shift {{ shift }}</span>
+  </div>
+  <div class="exam-counts" aria-live="polite">
+    <div class="exam-count"><b id="ansCount">0</b><span>Answered</span></div>
+    <div class="exam-count left"><b id="leftCount">{{ count }}</b><span>Left</span></div>
+    <div class="exam-count"><b id="totalCount">{{ count }}</b><span>Total</span></div>
+  </div>
+  <div class="exam-bar-actions">
+    <div class="exam-timer" id="timerBox">
+      <span class="timer-label">Time left</span>
+      <b id="timer">15:00</b>
+    </div>
+    {% if count %}
+    <button class="btn" id="finishBtn" type="button">Submit paper</button>
+    {% endif %}
+  </div>
+</div>
+<div class="progress"><i id="prog"></i></div>
+
+{% if not count %}
+<div class="panel">
+  <p>No questions found for this shift and subject. Try another paper.</p>
+  <p><a class="btn" href="{% url 'paper_solve' %}">← Papers</a>
+     <a class="btn ghost" href="{% url 'home' %}">Home</a></p>
+</div>
+{% else %}
+<div id="quiz"></div>
+<div class="filters">
+  <button class="btn" id="finishBtn2" type="button">Submit paper</button>
+  <a class="btn ghost" href="{% url 'paper_solve' %}">← Papers</a>
+  <a class="btn ghost" href="{% url 'shift_detail' exam_date shift %}">This shift</a>
+  <a class="btn ghost" href="{% url 'home' %}">Home</a>
+</div>
+{% endif %}
+<div id="resultOverlay" class="paper-overlay" hidden>
+  <div class="paper-overlay-card" id="result"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/solution_help.js' %}?v=2"></script>
+<script>
+const QUESTIONS = {{ questions_json|safe }};
+const SUBJECT = "{{ subject|escapejs }}";
+const SUBJECT_LABEL = "{{ subject_label|escapejs }}";
+const EXAM_DATE = "{{ exam_date|escapejs }}";
+const SHIFT = "{{ shift|escapejs }}";
+const TOTAL_SEC = {{ seconds|default:900 }};
+const AI_URL = "{% url 'ai_solution' %}";
+const state = {};
+let remaining = TOTAL_SEC;
+let startedAt = Date.now();
+let submitted = false;
+let tickId = null;
+let lastDetail = [];
+
+function csrf() {
+  const el = document.querySelector('[name=csrfmiddlewaretoken]');
+  if (el) return el.value;
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  return m ? m[1] : '';
+}
+function esc(s){ return escHtml(s); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmt(sec){
+  sec = Math.max(0, sec|0);
+  return pad(Math.floor(sec/60)) + ':' + pad(sec%60);
+}
+function updateProg(){
+  const total = QUESTIONS.length;
+  const n = Object.keys(state).length;
+  const left = Math.max(0, total - n);
+  const bar = document.getElementById('prog');
+  if (bar) bar.style.width = (total ? 100 * n / total : 0) + '%';
+  const ans = document.getElementById('ansCount');
+  const leftEl = document.getElementById('leftCount');
+  const tot = document.getElementById('totalCount');
+  if (ans) ans.textContent = n;
+  if (leftEl) leftEl.textContent = left;
+  if (tot) tot.textContent = total;
+}
+
+const quiz = document.getElementById('quiz');
+if (quiz && QUESTIONS.length) {
+  quiz.innerHTML = QUESTIONS.map((q,i)=>`
+    <div class="qcard" id="card_${q.id}">
+      <div class="qmeta">${i+1}. Question ${i+1}</div>
+      <div><b>${esc(q.stem)}</b></div>
+      <div class="opts">
+        ${!(q.options.A||q.options.B||q.options.C||q.options.D) ? '<p class="muted small">Figure question — skip if the diagram is missing.</p>' : ''}
+        ${['A','B','C','D'].filter(k=>q.options[k]).map(k=>`
+          <button type="button" class="opt-btn" data-qid="${q.id}" data-opt="${k}">
+            <b>(${k})</b> ${esc(q.options[k])}
+          </button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+quiz?.addEventListener('click', (e) => {
+  if (submitted) return;
+  const btn = e.target.closest('.opt-btn');
+  if (!btn) return;
+  const qid = btn.dataset.qid;
+  const opt = btn.dataset.opt;
+  state[qid] = opt;
+  const card = document.getElementById('card_' + qid);
+  card.querySelectorAll('.opt-btn').forEach(b => {
+    b.classList.toggle('picked', b.dataset.opt === opt);
+  });
+  updateProg();
+});
+
+function topicList(rows, emptyText){
+  if (!rows || !rows.length) return `<p class="muted small">${emptyText}</p>`;
+  return `<ul class="topic-result">${rows.map(r =>
+    `<li><a href="/topic/?subject=${encodeURIComponent(SUBJECT)}&topic=${encodeURIComponent(r.topic)}"><b>${esc(r.topic)}</b></a>
+     · correct ${r.correct} · wrong ${r.wrong} · skipped ${r.skipped}</li>`
+  ).join('')}</ul>`;
+}
+
+function qNum(id){
+  const i = QUESTIONS.findIndex(q => String(q.id) === String(id));
+  return i >= 0 ? i + 1 : '?';
+}
+
+function jumpButtons(rows){
+  if (!rows.length) return '<p class="muted small">None</p>';
+  return `<div class="jump-row">${rows.map(d =>
+    `<button type="button" class="btn sm jump-q" data-qid="${d.id}">Q${qNum(d.id)}</button>`
+  ).join('')}</div>`;
+}
+
+function goToQuestion(qid){
+  const overlay = document.getElementById('resultOverlay');
+  if (overlay) overlay.hidden = true;
+  const card = document.getElementById('card_' + qid);
+  if (!card) return;
+  card.classList.remove('flash');
+  void card.offsetWidth;
+  card.classList.add('flash');
+  card.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function showOverlay(html){
+  const box = document.getElementById('result');
+  const overlay = document.getElementById('resultOverlay');
+  if (box) box.innerHTML = html;
+  if (overlay) overlay.hidden = false;
+  overlay?.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function renderResult(data, heading){
+  const level = data.correct >= (data.total * 0.7) ? 'good' : (data.correct >= (data.total * 0.4) ? 'warn' : 'danger');
+  const used = data.duration_sec || Math.max(0, TOTAL_SEC - remaining);
+  const wrongQs = (data.detail || []).filter(d => d.status === 'bad');
+  const skipQs = (data.detail || []).filter(d => d.status === 'skip' || d.status === 'no_key');
+  showOverlay(`
+    <div class="panel scorebox ${level}">
+      <h2>${esc(heading || 'Paper result')} — ${esc(SUBJECT_LABEL)}</h2>
+      <p class="small muted">${esc(EXAM_DATE)} · Shift ${esc(SHIFT)} · time used ${fmt(used)}</p>
+      <p><b>${data.correct}</b> correct · <b>${data.wrong}</b> wrong · <b>${data.skipped}</b> skipped</p>
+      <p style="font-size:1.35rem"><b>${data.score}</b> marks <span class="muted small">(+2 / −0.5)</span></p>
+      <div class="jump-block">
+        <h3>Wrong questions — jump to review</h3>
+        ${jumpButtons(wrongQs)}
+      </div>
+      <div class="jump-block">
+        <h3>Skipped questions</h3>
+        ${jumpButtons(skipQs)}
+      </div>
+      <div class="result-cols">
+        <div class="stack-block">
+          <h3><span class="badge later">Improve</span> Wrong topics</h3>
+          ${topicList(data.improve, 'No wrong topics.')}
+        </div>
+        <div class="stack-block">
+          <h3><span class="badge warn">Skipped</span> Study these</h3>
+          ${topicList(data.skipped_topics, 'Nothing skipped.')}
+        </div>
+        <div class="stack-block">
+          <h3><span class="badge imp">Strong</span> All correct</h3>
+          ${topicList(data.strong, 'No fully correct topic yet.')}
+        </div>
+      </div>
+      <p class="small">
+        <button type="button" class="btn sm" id="closeResult">Review answers</button>
+        ${data.attempt_id ? `<a class="btn sm" href="/paper/result/${data.attempt_id}/">Open result page</a>` : ''}
+        <a class="btn sm ghost" href="{% url 'home' %}#paper-analytics">Home analytics</a>
+        <a class="btn sm ghost" href="{% url 'paper_solve' %}">← Papers</a>
+      </p>
+    </div>`);
+  document.getElementById('closeResult')?.addEventListener('click', () => {
+    document.getElementById('resultOverlay').hidden = true;
+    const first = wrongQs[0] || skipQs[0];
+    if (first) goToQuestion(first.id);
+    else document.getElementById('quiz')?.scrollIntoView({behavior:'smooth'});
+  });
+  document.querySelectorAll('.jump-q').forEach(btn => {
+    btn.addEventListener('click', () => goToQuestion(btn.dataset.qid));
+  });
+}
+
+function optLabel(q, key){
+  if (!key || key === '—') return '—';
+  const t = q.options && q.options[key] ? q.options[key] : '';
+  return t ? `(${key}) ${t}` : `(${key})`;
+}
+
+function revealAnswers(data){
+  lastDetail = data.detail || [];
+  const byId = {};
+    lastDetail.forEach(d => { byId[String(d.id)] = d; });
+    QUESTIONS.forEach((q, i) => {
+    const d = byId[String(q.id)];
+    if (!d) return;
+    q.answer = (d.answer && d.answer !== '—') ? d.answer : '';
+    q.solution = d.solution || '';
+    q.topic = d.topic || '';
+    const card = document.getElementById('card_' + q.id);
+    if (!card) return;
+    const meta = card.querySelector('.qmeta');
+    const tag = d.status === 'ok' ? 'Correct' : (d.status === 'bad' ? 'Wrong' : 'Skipped');
+    if (meta) meta.textContent = `Q${i+1} · ${tag}` + (q.topic ? ' · ' + q.topic : '');
+    card.querySelectorAll('.opt-btn').forEach(b => {
+      b.disabled = true;
+      if (q.answer && b.dataset.opt === q.answer) b.classList.add('correct');
+      if (d.chosen && q.answer && b.dataset.opt === d.chosen && d.chosen !== q.answer) b.classList.add('wrong');
+    });
+    if (d.status === 'ok') card.classList.add('ok');
+    if (d.status === 'bad') card.classList.add('bad');
+    let review = card.querySelector('.ans-review');
+    if (!review) {
+      review = document.createElement('div');
+      review.className = 'ans-review';
+      card.appendChild(review);
+    }
+    review.innerHTML = `<p><b>Your answer:</b> ${esc(optLabel(q, d.chosen))}</p>
+      <p><b>Correct answer:</b> ${esc(optLabel(q, q.answer || d.answer))}</p>`;
+    let sol = card.querySelector('.solution');
+    if (!sol) {
+      sol = document.createElement('div');
+      sol.className = 'solution';
+      card.appendChild(sol);
+    }
+    sol.style.display = 'block';
+    sol.innerHTML = solutionBlockHtml(q);
+  });
+}
+
+async function submitPaper(auto){
+  if (submitted || !QUESTIONS.length) return;
+  submitted = true;
+  if (tickId) { clearInterval(tickId); tickId = null; }
+  document.getElementById('finishBtn')?.setAttribute('disabled', 'disabled');
+  document.getElementById('finishBtn2')?.setAttribute('disabled', 'disabled');
+  document.getElementById('timerBox')?.classList.add('done');
+  if (auto) {
+    const t = document.getElementById('timer');
+    if (t) t.textContent = '00:00';
+  }
+  showOverlay(`<div class="panel"><h2>${auto ? 'Time over' : 'Submitting…'}</h2><p>Checking your answers…</p></div>`);
+  const answers = {};
+  QUESTIONS.forEach(q => answers[String(q.id)] = state[q.id] || state[String(q.id)] || '');
+  const used = Math.min(TOTAL_SEC, Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
+  try {
+    const res = await fetch('{% url "submit_paper" %}', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type':'application/json','X-CSRFToken': csrf()},
+      body: JSON.stringify({
+        answers,
+        subject: SUBJECT,
+        exam_date: EXAM_DATE,
+        shift: SHIFT,
+        duration_sec: used,
+        auto: !!auto
+      })
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch (e) {
+      throw new Error(res.ok ? 'Server did not return JSON.' : 'Submit failed (HTTP ' + res.status + ').');
+    }
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || ('Submit failed (HTTP ' + res.status + ').'));
+    }
+    revealAnswers(data);
+    renderResult(data, auto ? 'Time over' : 'Paper result');
+  } catch (err) {
+    submitted = false;
+    document.getElementById('finishBtn')?.removeAttribute('disabled');
+    document.getElementById('finishBtn2')?.removeAttribute('disabled');
+    showOverlay(`<div class="panel"><h2>Submit failed</h2><p>${esc(err.message || String(err))}</p>
+      <p><button type="button" class="btn" id="retrySubmit">Try again</button></p></div>`);
+    document.getElementById('retrySubmit')?.addEventListener('click', () => submitPaper(auto));
+  }
+}
+
+document.getElementById('finishBtn')?.addEventListener('click', () => submitPaper(false));
+document.getElementById('finishBtn2')?.addEventListener('click', () => submitPaper(false));
+document.addEventListener('click', (e) => {
+  const aiBtn = e.target.closest('.sol-ai-btn');
+  if (!aiBtn) return;
+  requestAiSolution(aiBtn.dataset.qid, csrf(), AI_URL);
+});
+
+function tick(){
+  remaining = TOTAL_SEC - Math.round((Date.now() - startedAt) / 1000);
+  const el = document.getElementById('timer');
+  if (el) el.textContent = fmt(remaining);
+  const box = document.getElementById('timerBox');
+  if (remaining <= 120) box?.classList.add('warn');
+  if (remaining <= 30) box?.classList.add('danger');
+  if (remaining <= 0) submitPaper(true);
+}
+if (QUESTIONS.length) {
+  updateProg();
+  tick();
+  tickId = setInterval(tick, 250);
+}
+</script>
+{% endblock %}

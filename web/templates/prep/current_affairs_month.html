@@ -1,0 +1,33 @@
+{% extends "prep/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="panel ca-month">
+  <p>
+    <a class="btn ghost sm" href="{% url 'current_affairs' %}">← All months</a>
+    <a class="btn sm" href="{% url 'current_affairs_pdf' month.slug %}">Download PDF</a>
+  </p>
+  <h2>{{ month.label }}</h2>
+  <p class="muted small">{{ month.period }} · {{ month.minutes }} · Built by Leelima</p>
+  <p>{{ month.intro }}</p>
+</div>
+
+{% for heading, facts in month.sections %}
+<div class="panel">
+  <h3>{{ heading }}</h3>
+  <ol class="ca-facts">
+    {% for fact in facts %}
+    <li>{{ fact }}</li>
+    {% endfor %}
+  </ol>
+</div>
+{% endfor %}
+
+<div class="panel">
+  <h3>Other months</h3>
+  <p class="ca-month-links">
+    {% for m in months %}
+    <a class="btn ghost sm{% if m.slug == month.slug %} active-ca{% endif %}" href="{% url 'current_affairs_month' m.slug %}">{{ m.label }}</a>
+    {% endfor %}
+  </p>
+</div>
+{% endblock %}

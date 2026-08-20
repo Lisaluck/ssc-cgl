@@ -3,19 +3,25 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
+from django.conf import settings
+
 from prep.models import Question
 
-SRC = Path(__file__).resolve().parents[4] / "data" / "db" / "questions.sqlite"
+SRC_CANDIDATES = [
+    Path(settings.BASE_DIR) / "seed" / "questions.sqlite",
+    Path(__file__).resolve().parents[4] / "data" / "db" / "questions.sqlite",
+]
 
 
 class Command(BaseCommand):
     help = "Load questions from the PYQ sqlite into Django DB"
 
     def handle(self, *args, **options):
-        if not SRC.exists():
-            self.stderr.write(f"Source DB not found: {SRC}")
+        src = next((p for p in SRC_CANDIDATES if p.exists()), None)
+        if not src:
+            self.stderr.write("Source DB not found. Looked in: " + ", ".join(str(p) for p in SRC_CANDIDATES))
             return
-        conn = sqlite3.connect(SRC)
+        conn = sqlite3.connect(src)
         conn.row_factory = sqlite3.Row
         rows = conn.execute("SELECT * FROM questions").fetchall()
         conn.close()

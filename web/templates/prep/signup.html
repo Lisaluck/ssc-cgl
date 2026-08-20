@@ -1,0 +1,18 @@
+{% extends "prep/base.html" %}
+{% block title %}Sign up · SSC CGL Prep{% endblock %}
+{% block content %}
+<div class="panel auth-panel">
+  <h2>Sign up</h2>
+  <p class="muted small">Free account. PYQ unlock UPI payment ke baad (₹69 one month / ₹149 six months).</p>
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label>Username {{ form.username }} {% if form.username.errors %}<span class="field-err">{{ form.username.errors.0 }}</span>{% endif %}</label>
+    <label>Email {{ form.email }} {% if form.email.errors %}<span class="field-err">{{ form.email.errors.0 }}</span>{% endif %}</label>
+    <label>Password {{ form.password }} {% if form.password.errors %}<span class="field-err">{{ form.password.errors.0 }}</span>{% endif %}</label>
+    <label>Confirm password {{ form.password2 }} {% if form.password2.errors %}<span class="field-err">{{ form.password2.errors.0 }}</span>{% endif %}</label>
+    <button class="btn" type="submit">Create account</button>
+  </form>
+  <p class="small">Already have an account? <a href="{% url 'login' %}">Login</a></p>
+</div>
+{% endblock %}

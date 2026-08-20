@@ -1,0 +1,125 @@
+{% extends "prep/base.html" %}
+{% block title %}{{ page_title|default:"Full paper review" }}{% endblock %}
+{% block content %}
+<div class="review-page">
+<div class="review-hero">
+  <p class="tiny upper">Full paper review</p>
+  <h1>How you are scoring — and what to study next</h1>
+  <p>Built from every 15-minute section you solve. Updates after each paper.</p>
+  <a class="btn light" href="{% url 'paper_solve' %}">Solve another paper</a>
+  <a class="btn ghost" href="{% url 'home' %}#paper-analytics">Home analytics</a>
+</div>
+
+{% if not review.papers %}
+<div class="panel">
+  <h2>No papers yet</h2>
+  <p>Solve Quant, Reasoning, English, or GA (25 questions, 15 minutes). This page will show average scores, subject gaps, and a study-first plan.</p>
+  <p><a class="btn" href="{% url 'paper_solve' %}">Start a paper</a></p>
+</div>
+{% else %}
+
+<div class="dash-kpis">
+  <div class="dash-kpi"><b>{{ review.papers }}</b><span>Sections solved</span></div>
+  <div class="dash-kpi"><b>{{ review.avg_score }}</b><span>Avg marks / {{ review.section_max }}</span></div>
+  <div class="dash-kpi"><b>{{ review.started }}/4</b><span>Subjects started</span></div>
+  <div class="dash-kpi"><b>{% if review.missing %}—{% else %}{{ review.projected }}{% endif %}</b><span>{% if review.missing %}Full paper after 4 subjects{% else %}Projected / 200{% endif %}</span></div>
+</div>
+
+<div class="panel">
+  <h2>Feedback</h2>
+  <ul class="review-feedback">
+    {% for line in review.feedback %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<h2 class="review-h">Score by subject</h2>
+<div class="review-subjects">
+  {% for s in review.subjects %}
+  <div class="review-subj {{ s.level }}">
+    <div class="review-subj-top">
+      <b>{{ s.label }}</b>
+      <span class="badge">{{ s.verdict }}</span>
+    </div>
+    {% if s.papers %}
+    <p class="review-score"><b>{{ s.avg_score }}</b><small> / {{ s.max_score }} avg</small></p>
+    <div class="review-bar"><i style="width:{{ s.bar }}%"></i></div>
+    <p class="tiny muted">{{ s.papers }} paper{{ s.papers|pluralize }} · {{ s.accuracy }}% accuracy</p>
+    {% else %}
+    <p class="muted small">Not started</p>
+    <a class="btn sm" href="{% url 'paper_solve' %}?subject={{ s.key }}">Start {{ s.label }}</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="dash-cols review-plan">
+  <section class="dash-col">
+    <h3>Study first</h3>
+    <p class="tiny">Important in real PYQ, and you are missing them</p>
+    {% for t in review.study_first %}
+    <a class="dash-row" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+      <span>
+        <b>{{ t.topic }}</b>
+        <i>{{ t.subject_label }} · {{ t.wrong }} wrong · {{ t.skipped }} skipped · PYQ Important</i>
+      </span>
+      <em>Now</em>
+    </a>
+    {% empty %}
+    <p class="muted small">No high-priority gaps yet. Keep solving papers.</p>
+    {% endfor %}
+  </section>
+  <section class="dash-col">
+    <h3>Study later</h3>
+    <p class="tiny">Lower PYQ weight, or fewer misses</p>
+    {% for t in review.study_later %}
+    <a class="dash-row" href="{% url 'topic_prep' %}?subject={{ t.subject }}&topic={{ t.topic|urlencode }}">
+      <span>
+        <b>{{ t.topic }}</b>
+        <i>{{ t.subject_label }} · {{ t.wrong }} wrong · {{ t.skipped }} skipped · PYQ Later</i>
+      </span>
+      <em>Later</em>
+    </a>
+    {% empty %}
+    <p class="muted small">Nothing parked for later.</p>
+    {% endfor %}
+  </section>
+  <section class="dash-col">
+    <h3>Improve this week</h3>
+    <p class="tiny">Clear action</p>
+    {% if review.weakest %}
+    <p><b>{{ review.weakest.label }}</b> is the weakest section ({{ review.weakest.avg_score }}/{{ review.section_max }}).</p>
+    <p class="small">Do 2 more {{ review.weakest.label }} papers this week, then study the Study first topics.</p>
+    <a class="btn sm" href="{% url 'paper_solve' %}?subject={{ review.weakest.key }}">Solve {{ review.weakest.label }}</a>
+    {% endif %}
+    {% if review.missing %}
+    <p class="small muted" style="margin-top:10px">{{ review.missing }} subject{{ review.missing|pluralize }} not started. A full Tier-1 paper needs all 4.</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if review.recent %}
+<div class="panel">
+  <h2>All recent papers</h2>
+  <div class="table-wrap">
+    <table class="dash-table">
+      <thead><tr><th>When</th><th>Subject</th><th>Shift</th><th>Score</th><th></th></tr></thead>
+      <tbody>
+        {% for a in review.recent %}
+        <tr>
+          <td>{{ a.created_at|date:"d M H:i" }}</td>
+          <td>{% for k,v in subject_labels.items %}{% if k == a.subject %}{{ v }}{% endif %}{% endfor %}</td>
+          <td>{{ a.exam_date }} · S{{ a.shift }} · {{ a.correct }}/{{ a.total }}</td>
+          <td><b>{{ a.score }}</b></td>
+          <td><a class="btn sm" href="{% url 'paper_result' a.id %}">View result</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

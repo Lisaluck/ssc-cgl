@@ -1,0 +1,12 @@
+{% extends "prep/base.html" %}
+{% block title %}Payment {{ ok|yesno:"approved,update" }}{% endblock %}
+{% block content %}
+<div class="panel auth-panel">
+  <h2>{% if ok %}Done{% else %}Not done{% endif %}</h2>
+  <p>{{ msg }}</p>
+  {% if sub %}
+  <p class="small muted">{{ sub.user.username }} · ₹{{ sub.amount }} · {{ sub.get_status_display }}</p>
+  {% endif %}
+  <a class="btn" href="{% url 'home' %}">Home</a>
+</div>
+{% endblock %}

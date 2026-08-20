@@ -1,0 +1,73 @@
+{% extends "prep/base.html" %}
+{% block title %}{{ page_title|default:"Pricing · SSC CGL Prep" }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Unlock SSC CGL PYQ</h1>
+  <p>Chapterwise previous year questions, practice quiz, solutions. Pay by UPI QR — GPay / PhonePe / Paytm scan.</p>
+  <p class="motto">₹69 · 1 month &nbsp;|&nbsp; ₹149 · 6 months</p>
+</section>
+
+{% if has_access %}
+<div class="panel">
+  <h2>Plan active</h2>
+  <p>Access {{ active_sub.expires_at|date:"d M Y" }} tak hai. Practice aur chapters khule hain.</p>
+</div>
+{% endif %}
+
+{% if pending %}
+<div class="panel">
+  <h2>Payment check ho raha hai</h2>
+  <p>UTR <b>{{ pending.utr }}</b> · ₹{{ pending.amount }}. Owner GPay pe match karke <b>Approve</b> karegi — phir blur hat jayega.</p>
+  {% if debug_approve %}
+  <p class="small muted">DEBUG (local only):</p>
+  <p><a class="btn sm" href="{{ debug_approve }}">Approve now</a>
+     {% if debug_reject %}<a class="btn ghost sm" href="{{ debug_reject }}">Reject</a>{% endif %}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="cards price-cards">
+  {% if qrs %}
+    {% for key, qv in qrs.items %}
+    <div class="card price-card">
+      <b>₹{{ qv.amount }}</b>
+      <span>{{ qv.label }} ({{ qv.label_hi }})</span>
+      <img class="upi-qr" src="{{ qv.qr }}" alt="UPI QR ₹{{ qv.amount }} SSC CGL Prep">
+      <p class="small">Scan with GPay / PhonePe / Paytm</p>
+      <a class="btn sm" href="{{ qv.uri }}">Open UPI app</a>
+    </div>
+    {% endfor %}
+  {% else %}
+    {% for key, plan in plans.items %}
+    <div class="card price-card">
+      <b>₹{{ plan.amount }}</b>
+      <span>{{ plan.label }} ({{ plan.label_hi }})</span>
+      <p class="muted small">QR tab dikhega jab UPI_ID set hoga.</p>
+    </div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>Pay ke baad UTR daalo</h2>
+  {% if not upi_id %}
+  <p class="flash error">UPI_ID env set nahi hai. Local test ke liye <code>UPI_ID</code> set karo. Render pe yeh env variable add karna.</p>
+  {% else %}
+  <p class="small muted">UPI ID: <b>{{ upi_id }}</b> · paise aate hi phone pe GPay notification aayegi.</p>
+  {% endif %}
+  {% if not user.is_authenticated %}
+  <p>Pehle <a href="{% url 'signup' %}">sign up</a> ya <a href="{% url 'login' %}">login</a>.</p>
+  {% elif has_access %}
+  <p class="muted">Already unlocked.</p>
+  {% else %}
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label>Plan {{ form.plan }}</label>
+    <label>UPI / UTR number {{ form.utr }} {% if form.utr.errors %}<span class="field-err">{{ form.utr.errors.0 }}</span>{% endif %}</label>
+    <label>Note (optional) {{ form.note }}</label>
+    <button class="btn" type="submit">I have paid — submit UTR</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

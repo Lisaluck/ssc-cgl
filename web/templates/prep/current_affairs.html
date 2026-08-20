@@ -1,0 +1,31 @@
+{% extends "prep/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Current Affairs — last 6 months</h2>
+  <p>
+    <a class="btn ghost sm" href="{% url 'home' %}">← Home</a>
+    <a class="btn sm" href="{% url 'current_affairs_pdf' 'last-6-months' %}">Download all 6 months PDF</a>
+  </p>
+  <p class="muted small">
+    These are <b>our own exam notes</b> for SSC CGL General Awareness — not a copy of Adda / AffairsCloud / any coaching PDF.
+    Read one month in about 20 minutes. Lucent does not cover this.
+  </p>
+  <p class="small">Focus: schemes, appointments, defence, sports, awards, Budget numbers.</p>
+</div>
+
+<div class="cards cards-ca">
+  {% for m in months %}
+  <a class="card{% if m.slug == 'august-2026' %} card-feature{% endif %}" href="{% url 'current_affairs_month' m.slug %}">
+    <b>{{ m.label }}</b>
+    <span>{{ m.period }} · {{ m.minutes }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="panel">
+  <h3>How to use (1 hour a day)</h3>
+  <p class="small">40 minutes Lucent (Polity → Art &amp; Culture → History). Then 20 minutes one CA month from this page. Do not read five websites.</p>
+  <p class="small muted">August 2026 is extra (this month). The six-month PDF is February to July 2026.</p>
+</div>
+{% endblock %}

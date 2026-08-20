@@ -1,6 +1,6 @@
 {% extends "prep/base.html" %}
 {% load static %}
-{% block title %}{{ topic }} · Chapter Prep{% endblock %}
+{% block title %}{{ page_title|default:topic }}{% endblock %}
 {% block content %}
 <div class="panel">
   {% if error %}
@@ -8,9 +8,24 @@
   <p>{{ error }}</p>
   <a class="btn" href="{% url 'chapters' %}">Go to Chapters</a>
   {% else %}
-  <h2>{{ subject_label }} · {{ topic }}</h2>
+  <h2>{{ subject_label }} · {{ topic }}{% if year %} · {{ year }}{% endif %}</h2>
+  {% if sample_stem %}
+  <p class="small">Sample PYQ: {{ sample_stem }}…</p>
+  {% endif %}
+  <form class="year-dd" method="get">
+    <input type="hidden" name="subject" value="{{ subject }}">
+    <input type="hidden" name="topic" value="{{ topic }}">
+    <label>Year
+      <select name="year" onchange="this.form.submit()">
+        <option value="">All years</option>
+        {% for y in years %}
+        <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
   <p class="muted small">
-    {{ count }} questions from all shifts · Click an option to see Right/Wrong instantly
+    {{ count }} questions{% if year %} from {{ year }}{% else %} from all years{% endif %} · Click an option to see Right/Wrong instantly
     {% if solutions_count == count and count %}
       · Solutions included
     {% elif solutions_count == 0 %}
@@ -38,9 +53,10 @@
 {% csrf_token %}
 <div class="filters">
   <button class="btn" id="finishBtn">Finish & see score</button>
-  <a class="btn ghost" href="{% url 'chapters' %}?subject={{ subject }}">Back to chapters</a>
+  <a class="btn ghost" href="{% url 'chapters' %}?subject={{ subject }}{% if year %}&year={{ year }}{% endif %}">Back to chapters</a>
 </div>
 <div id="result"></div>
+{% include "prep/_paywall.html" %}
 {% endif %}
 {% endblock %}
 
@@ -52,7 +68,9 @@ const QUESTIONS = {{ questions_json|safe }};
 const SUBJECT = "{{ subject|escapejs }}";
 const SUBJECT_LABEL = "{{ subject_label|default:''|escapejs }}";
 const TOPIC = "{{ topic|escapejs }}";
+const YEAR = "{{ year|escapejs }}";
 const AI_ENABLED = {{ ai_enabled|yesno:"true,false" }};
+const HAS_ACCESS = {{ has_access|yesno:"true,false" }};
 const AI_URL = "{% url 'ai_solution' %}";
 const state = {}; // id -> chosen
 
@@ -109,7 +127,7 @@ quiz?.addEventListener('click', (e) => {
   });
   if (!q.answer) {
     fb.className = 'feedback';
-    fb.textContent = 'Answer key not available for this question.';
+    fb.textContent = HAS_ACCESS ? 'Answer key not available for this question.' : 'Unlock ke baad right/wrong dikhega.';
   } else if (opt === q.answer) {
     card.classList.add('ok');
     fb.className = 'feedback ok';
@@ -131,6 +149,7 @@ quiz?.addEventListener('click', (e) => {
 });
 
 document.getElementById('finishBtn')?.addEventListener('click', async () => {
+  if (!HAS_ACCESS) { window.location.href = "{% url 'pricing' %}"; return; }
   const answers = {};
   QUESTIONS.forEach(q => { answers[q.id] = state[q.id] || ''; });
   const res = await fetch('{% url "submit_practice" %}', {
@@ -159,8 +178,8 @@ document.getElementById('finishBtn')?.addEventListener('click', async () => {
         <p class="small">Accuracy (answered): <b>${a.pct != null ? a.pct : '—'}%</b>${wt}</p>
       </div>
       <div class="filters">
-        <a class="btn" href="{% url 'topic_prep' %}?subject=${encodeURIComponent(SUBJECT)}&topic=${encodeURIComponent(TOPIC)}">Practice again</a>
-        <a class="btn ghost" href="{% url 'chapters' %}?subject=${encodeURIComponent(SUBJECT)}">More chapters</a>
+        <a class="btn" href="{% url 'topic_prep' %}?subject=${encodeURIComponent(SUBJECT)}&topic=${encodeURIComponent(TOPIC)}${YEAR ? '&year='+encodeURIComponent(YEAR) : ''}">Practice again</a>
+        <a class="btn ghost" href="{% url 'chapters' %}?subject=${encodeURIComponent(SUBJECT)}${YEAR ? '&year='+encodeURIComponent(YEAR) : ''}">More chapters</a>
       </div>
     </div>`;
   box.scrollIntoView({behavior:'smooth'});

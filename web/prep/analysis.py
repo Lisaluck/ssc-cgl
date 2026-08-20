@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from django.db.models import Count
 
-from .models import Question
+from .models import PaperAttempt, Question
 
 SUBJECT_LABELS = {
     "reasoning": "Logical Reasoning",
@@ -32,25 +32,40 @@ class TopicStat:
     shift_pct: float
     avg_per_shift: float
 
+    @property
+    def expected_marks(self) -> float:
+        return round(self.avg_per_shift * 2, 1)
 
-def shift_keys():
-    return (
-        Question.objects.exclude(exam_date="")
-        .values_list("exam_date", "shift")
+
+def available_years() -> list[str]:
+    return list(
+        Question.objects.exclude(year="")
+        .values_list("year", flat=True)
         .distinct()
+        .order_by("year")
     )
 
 
-def total_shifts() -> int:
-    return shift_keys().count()
+def shift_keys(year: str | None = None):
+    qs = Question.objects.exclude(exam_date="")
+    if year:
+        qs = qs.filter(year=year)
+    return qs.values_list("exam_date", "shift").distinct()
 
 
-def topic_stats() -> list[TopicStat]:
-    n_shifts = max(total_shifts(), 1)
+def total_shifts(year: str | None = None) -> int:
+    return shift_keys(year).count()
+
+
+def topic_stats(year: str | None = None) -> list[TopicStat]:
+    qs = Question.objects.all()
+    if year:
+        qs = qs.filter(year=year)
+    n_shifts = max(total_shifts(year), 1)
     shift_map: dict[tuple[str, str], set[str]] = defaultdict(set)
     q_count: Counter = Counter()
 
-    for subject, topic, exam_date, shift in Question.objects.values_list(
+    for subject, topic, exam_date, shift in qs.values_list(
         "subject", "topic", "exam_date", "shift"
     ):
         key = (subject, topic)
@@ -82,10 +97,10 @@ def get_topic_stat(subject: str, topic: str) -> TopicStat | None:
     return None
 
 
-def above_below_average_by_subject() -> list[dict]:
+def above_below_average_by_subject(year: str | None = None) -> list[dict]:
     """Per subject: Important (above mean avg/paper) vs Later (at/below mean)."""
-    all_stats = [t for t in topic_stats() if "Miscellaneous" not in t.topic]
-    n = total_shifts()
+    all_stats = [t for t in topic_stats(year) if "Miscellaneous" not in t.topic]
+    n = total_shifts(year)
     out = []
     for key, label, section_q in SUBJECT_ORDER:
         items = [t for t in all_stats if t.subject == key]
@@ -98,6 +113,8 @@ def above_below_average_by_subject() -> list[dict]:
                     "mean_avg": 0,
                     "important": [],
                     "later": [],
+                    "total_shifts": n,
+                    "year": year or "",
                 }
             )
             continue
@@ -119,15 +136,92 @@ def above_below_average_by_subject() -> list[dict]:
                 "important": important,
                 "later": later,
                 "total_shifts": n,
+                "year": year or "",
             }
         )
     return out
 
 
-def shift_intersection() -> dict:
-    all_stats = topic_stats()
+def _trend_label(avgs: list[float]) -> str:
+    if len(avgs) < 2:
+        return "Stable"
+    first, last = avgs[0], avgs[-1]
+    if first == 0 and last == 0:
+        return "Stable"
+    if first == 0:
+        return "Rising"
+    if last == 0:
+        return "Falling"
+    if last >= first * 1.15:
+        return "Rising"
+    if last <= first * 0.85:
+        return "Falling"
+    return "Stable"
+
+
+def topic_by_year(subject: str | None = None) -> list[dict]:
+    """Avg Q/paper per topic, split by year, with Rising / Stable / Falling."""
+    years = available_years()
+    if not years:
+        return []
+    qs = Question.objects.exclude(topic="").exclude(year="")
+    if subject:
+        qs = qs.filter(subject=subject)
+
+    q_count: Counter = Counter()
+    shift_map: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    for subj, topic, year, exam_date, shift in qs.values_list(
+        "subject", "topic", "year", "exam_date", "shift"
+    ):
+        if "Miscellaneous" in (topic or ""):
+            continue
+        q_count[(subj, topic, year)] += 1
+        if exam_date:
+            shift_map[(subj, topic, year)].add(f"{exam_date}_{shift}")
+
+    n_by_year = {y: max(total_shifts(y), 1) for y in years}
+    topics = sorted({(s, t) for (s, t, _y) in q_count})
+    rows = []
+    for subj, topic in topics:
+        cells = []
+        avgs: list[float] = []
+        for y in years:
+            total = q_count.get((subj, topic, y), 0)
+            n = n_by_year[y]
+            sc = len(shift_map.get((subj, topic, y), set()))
+            avg = round(total / n, 2) if n else 0.0
+            avgs.append(avg)
+            cells.append(
+                {
+                    "year": y,
+                    "avg": avg,
+                    "shift_pct": round(100.0 * sc / n, 1) if n else 0,
+                    "total_q": total,
+                    "bar": 0,
+                }
+            )
+        max_avg = max(avgs) if avgs else 0
+        for cell, avg in zip(cells, avgs):
+            cell["bar"] = int(round(100.0 * avg / max_avg)) if max_avg else 0
+        latest_avg = avgs[-1] if avgs else 0.0
+        rows.append(
+            {
+                "subject": subj,
+                "topic": topic,
+                "year_cells": cells,
+                "trend": _trend_label(avgs),
+                "latest_avg": latest_avg,
+                "expected_marks": round(latest_avg * 2, 1),
+            }
+        )
+    rows.sort(key=lambda r: (-r["latest_avg"], r["topic"]))
+    return rows
+
+
+def shift_intersection(year: str | None = None) -> dict:
+    all_stats = topic_stats(year)
     clean = [t for t in all_stats if "Miscellaneous" not in t.topic]
-    n = total_shifts()
+    n = total_shifts(year)
     subjects = []
     must_do_all = []
     for key, label, section_q in SUBJECT_ORDER:
@@ -144,6 +238,7 @@ def shift_intersection() -> dict:
                 break
         if len(picked) < 5:
             picked = items[:6]
+        cover = round(sum(t.avg_per_shift for t in picked), 1)
         subjects.append(
             {
                 "key": key,
@@ -153,8 +248,13 @@ def shift_intersection() -> dict:
                 "must_do": picked,
                 "high": [t for t in items if t.shift_pct >= 80],
                 "mid": [t for t in items if 60 <= t.shift_pct < 80],
-                "expected": round(sum(t.avg_per_shift for t in picked), 1),
+                "expected": cover,
+                "expected_marks": round(cover * 2, 1),
                 "topic_count": len(items),
+                "cover_line": (
+                    f"If you master these {len(picked)} chapters, you cover about "
+                    f"{cover} of {section_q} questions in {label}."
+                ),
             }
         )
         must_do_all.extend(picked)
@@ -164,6 +264,28 @@ def shift_intersection() -> dict:
         "must_do": must_do_all,
         "must_do_count": len(must_do_all),
         "by_subject": {s["key"]: s["must_do"] for s in subjects},
+        "year": year or "",
+        "years": available_years(),
+    }
+
+
+def home_dashboard(year: str | None = None) -> dict:
+    """Must-do packs + year-wise trend rows for the home / analytics UI."""
+    inter = shift_intersection(year)
+    grouped: dict[str, list[dict]] = defaultdict(list)
+    for row in topic_by_year():
+        bucket = grouped[row["subject"]]
+        if len(bucket) < 10:
+            bucket.append(row)
+    subjects = []
+    for s in inter["subjects"]:
+        subjects.append({**s, "year_rows": grouped.get(s["key"], [])})
+    return {
+        "subjects": subjects,
+        "years": inter["years"],
+        "total_shifts": inter["total_shifts"],
+        "year": year or "",
+        "must_do_count": inter["must_do_count"],
     }
 
 
@@ -372,12 +494,7 @@ def score_advice(
 def overview() -> dict:
     n_q = Question.objects.count()
     n_shifts = total_shifts()
-    years = list(
-        Question.objects.exclude(year="")
-        .values_list("year", flat=True)
-        .distinct()
-        .order_by("year")
-    )
+    years = available_years()
     with_ans = Question.objects.exclude(answer="").count()
     subj_counts = {
         SUBJECT_LABELS.get(r["subject"], r["subject"]): r["c"]
@@ -389,4 +506,212 @@ def overview() -> dict:
         "years": years,
         "with_ans": with_ans,
         "subject_counts": subj_counts,
+    }
+
+
+def paper_progress() -> dict:
+    """Per-subject timed-paper dashboard. Updates after every paper."""
+    attempts = list(PaperAttempt.objects.all())
+    by_subj: dict[str, list] = defaultdict(list)
+    for a in attempts:
+        by_subj[a.subject].append(a)
+
+    last_subj = attempts[0].subject if attempts else "quant"
+
+    def _pack(subject: str, label: str) -> dict:
+        rows = by_subj.get(subject, [])
+        agg: dict[str, dict] = defaultdict(
+            lambda: {"correct": 0, "wrong": 0, "skipped": 0, "asked": 0}
+        )
+        for a in rows:
+            for row in a.topics or []:
+                topic = (row.get("topic") or "").strip()
+                if not topic:
+                    continue
+                cell = agg[topic]
+                cell["correct"] += int(row.get("correct") or 0)
+                cell["wrong"] += int(row.get("wrong") or 0)
+                cell["skipped"] += int(row.get("skipped") or 0)
+                cell["asked"] += int(row.get("asked") or 0)
+
+        improve, skipped, strong = [], [], []
+        for topic, cell in agg.items():
+            asked = cell["asked"] or (cell["correct"] + cell["wrong"] + cell["skipped"])
+            if asked <= 0:
+                continue
+            item = {
+                "subject": subject,
+                "topic": topic,
+                "correct": cell["correct"],
+                "wrong": cell["wrong"],
+                "skipped": cell["skipped"],
+                "asked": asked,
+                "accuracy": round(100.0 * cell["correct"] / asked, 0) if asked else 0,
+            }
+            if cell["wrong"] > 0:
+                improve.append(item)
+            if cell["skipped"] > 0:
+                skipped.append(item)
+            if cell["correct"] >= 2 and cell["wrong"] == 0:
+                strong.append(item)
+        improve.sort(key=lambda x: (-x["wrong"], -x["asked"]))
+        skipped.sort(key=lambda x: (-x["skipped"], -x["asked"]))
+        strong.sort(key=lambda x: (-x["accuracy"], -x["correct"]))
+        n = len(rows)
+        total_q = sum(a.total for a in rows)
+        total_ok = sum(a.correct for a in rows)
+        avg_score = round(sum(a.score for a in rows) / n, 1) if n else 0
+        accuracy = round(100.0 * total_ok / total_q, 0) if total_q else 0
+        return {
+            "key": subject,
+            "label": label,
+            "papers": n,
+            "avg_score": avg_score,
+            "accuracy": accuracy,
+            "improve": improve[:10],
+            "skipped": skipped[:10],
+            "strong": strong[:8],
+            "recent": rows[:6],
+            "active": subject == last_subj,
+        }
+
+    subjects = [_pack(key, label) for key, label, _n in SUBJECT_ORDER]
+    n = len(attempts)
+    return {
+        "papers": n,
+        "avg_score": round(sum(a.score for a in attempts) / n, 1) if n else 0,
+        "subjects": subjects,
+        "recent": attempts[:8],
+    }
+
+
+def full_paper_review() -> dict:
+    """Overall paper review: subject scores, study-first vs later, plain feedback."""
+    progress = paper_progress()
+    buckets = above_below_average_by_subject()
+    important_keys: set[tuple[str, str]] = set()
+    for b in buckets:
+        for t in b.get("important") or []:
+            important_keys.add((b["key"], t.topic))
+
+    SECTION_MAX = 50.0
+    subjects = []
+    started = []
+    for s in progress["subjects"]:
+        merged: dict[str, dict] = {}
+        for src, kind in ((s["improve"], "wrong"), (s["skipped"], "skip")):
+            for row in src:
+                cell = merged.setdefault(
+                    row["topic"],
+                    {
+                        "subject": s["key"],
+                        "topic": row["topic"],
+                        "wrong": 0,
+                        "skipped": 0,
+                        "asked": 0,
+                        "correct": 0,
+                        "accuracy": row.get("accuracy") or 0,
+                    },
+                )
+                cell["wrong"] = max(cell["wrong"], row.get("wrong") or 0)
+                cell["skipped"] = max(cell["skipped"], row.get("skipped") or 0)
+                cell["asked"] = max(cell["asked"], row.get("asked") or 0)
+                cell["correct"] = max(cell["correct"], row.get("correct") or 0)
+        first, later = [], []
+        for topic, cell in merged.items():
+            cell["pyq"] = "Important" if (s["key"], topic) in important_keys else "Later"
+            cell["missed"] = cell["wrong"] + cell["skipped"]
+            if cell["pyq"] == "Important" and cell["missed"] > 0:
+                first.append(cell)
+            elif cell["missed"] > 0:
+                later.append(cell)
+        first.sort(key=lambda x: (-x["missed"], -x["asked"]))
+        later.sort(key=lambda x: (-x["missed"], -x["asked"]))
+        avg = s["avg_score"]
+        if not s["papers"]:
+            level, verdict = "empty", "Not started"
+        elif avg >= 32:
+            level, verdict = "good", "On track"
+        elif avg >= 20:
+            level, verdict = "ok", "Can improve"
+        else:
+            level, verdict = "weak", "Needs work"
+        packed = {
+            **s,
+            "max_score": SECTION_MAX,
+            "bar": min(100, int(round(100.0 * avg / SECTION_MAX))) if s["papers"] else 0,
+            "level": level,
+            "verdict": verdict,
+            "study_first": first[:8],
+            "study_later": later[:8],
+        }
+        subjects.append(packed)
+        if s["papers"]:
+            started.append(packed)
+
+    weakest = min(started, key=lambda x: x["avg_score"]) if started else None
+    strongest = max(started, key=lambda x: x["avg_score"]) if started else None
+    projected = round(sum(x["avg_score"] for x in started), 1) if started else 0
+    missing = 4 - len(started)
+    feedback = []
+    if not started:
+        feedback.append("Solve one 15-minute section to unlock this review.")
+    else:
+        feedback.append(
+            f"You have solved {progress['papers']} section paper{'s' if progress['papers'] != 1 else ''}. "
+            f"Your average section score is {progress['avg_score']} / {SECTION_MAX:.0f}."
+        )
+        if started:
+            bits = [f"{x['label']}: {x['avg_score']}/{SECTION_MAX:.0f}" for x in started]
+            feedback.append("Subject scores — " + "; ".join(bits) + ".")
+        if weakest:
+            feedback.append(
+                f"Focus on {weakest['label']} first ({weakest['avg_score']}/{SECTION_MAX:.0f}, {weakest['accuracy']}% accuracy)."
+            )
+        if strongest and strongest is not weakest:
+            feedback.append(f"{strongest['label']} is your stronger section right now.")
+        first_topics = [t for x in started for t in x["study_first"]][:5]
+        if first_topics:
+            names = ", ".join(t["topic"] for t in first_topics)
+            feedback.append(
+                f"Study first (Important in PYQ, and you are missing them): {names}."
+            )
+        if missing:
+            leftover = [x["label"] for x in subjects if not x["papers"]]
+            feedback.append(
+                "Start these sections next: " + ", ".join(leftover) + ". A full Tier-1 paper is 4 sections (200 marks)."
+            )
+        else:
+            feedback.append(
+                f"Projected full paper from your section averages: about {projected} / 200 marks."
+            )
+
+    study_first = []
+    study_later = []
+    seen = set()
+    for s in started:
+        for t in s["study_first"]:
+            key = (t["subject"], t["topic"])
+            if key not in seen:
+                seen.add(key)
+                study_first.append({**t, "subject_label": s["label"]})
+        for t in s["study_later"]:
+            key = (t["subject"], t["topic"])
+            if key not in seen:
+                seen.add(key)
+                study_later.append({**t, "subject_label": s["label"]})
+    return {
+        "papers": progress["papers"],
+        "avg_score": progress["avg_score"],
+        "section_max": int(SECTION_MAX),
+        "projected": projected,
+        "missing": missing,
+        "subjects": subjects,
+        "started": len(started),
+        "weakest": weakest,
+        "strongest": strongest,
+        "feedback": feedback,
+        "study_first": study_first[:12],
+        "study_later": study_later[:12],
+        "recent": progress["recent"],
     }
